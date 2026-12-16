@@ -24,6 +24,8 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
+  const [editingId, setEditingId] = useState(null);
+  const [editTitle, setEditTitle] = useState('');
 
   const request = useCallback(async (path, options = {}) => {
     const response = await fetch(`${API_BASE}${path}`, {
@@ -73,6 +75,18 @@ export default function App() {
     } catch (err) { setError(err.message); }
   }
 
+  function startEdit(task) { setEditingId(task.id); setEditTitle(task.title); }
+
+  async function saveEdit(id) {
+    if (!editTitle.trim()) { setError('Task title cannot be empty'); return; }
+    try {
+      await request(`/api/tasks/${id}`, { method: 'PATCH', body: JSON.stringify({ title: editTitle.trim() }) });
+      setEditingId(null);
+      setEditTitle('');
+      await loadTasks();
+    } catch (err) { setError(err.message); }
+  }
+
   async function deleteTask(id) {
     try {
       await request(`/api/tasks/${id}`, { method: 'DELETE' });
@@ -113,7 +127,7 @@ export default function App() {
           <div className="panel-heading"><div><div className="eyebrow">STAY ON TRACK</div><h2>Your tasks <span className="task-total">{tasks.length}</span></h2><p>Capture it, complete it, celebrate it.</p></div><button className="refresh-button" onClick={loadTasks} type="button"><Icon name="refresh"/> Refresh</button></div>
           <form className="create-task" onSubmit={addTask}><span className="create-plus"><Icon name="plus"/></span><input value={title} onChange={event => setTitle(event.target.value)} placeholder="What needs to get done today?" aria-label="New task"/><button type="submit" disabled={busy || !title.trim()}><Icon name="plus"/> Add task</button></form>
           <div className="task-toolbar"><div className="filter-tabs" role="group" aria-label="Filter tasks"><button className={filter==='all'?'selected':''} onClick={()=>setFilter('all')} type="button">All tasks</button><button className={filter==='active'?'selected':''} onClick={()=>setFilter('active')} type="button">In progress</button><button className={filter==='completed'?'selected':''} onClick={()=>setFilter('completed')} type="button">Completed</button></div><label className="search-box"><Icon name="search"/><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search tasks..." aria-label="Search tasks"/></label></div>
-          {visibleTasks.length ? <ul className="task-list">{visibleTasks.map(task=><li className={task.completed?'task-row is-complete':'task-row'} key={task.id}><button className={task.completed?'task-check checked':'task-check'} onClick={()=>toggleTask(task)} type="button" aria-label={task.completed?'Mark as in progress':'Mark as completed'}>{task.completed && <Icon name="check"/>}</button><div className="task-main"><span className="task-title">{task.title}</span><span className="task-subtitle">{task.completed?'Completed':'In progress'}</span></div><span className={task.completed?'status-pill done':'status-pill active-status'}><i/>{task.completed?'Done':'In progress'}</span><button className="delete-button" onClick={()=>deleteTask(task.id)} type="button" aria-label={`Delete ${task.title}`}><Icon name="trash"/></button></li>)}</ul> : <div className="empty-state"><div className="empty-icon"><Icon name="check"/></div><strong>{search?'No matching tasks':filter==='completed'?'Nothing completed yet':'Your space is clear'}</strong><p>{search?'Try another search term.':'Add a task above and take the first step.'}</p></div>}
+          {visibleTasks.length ? <ul className="task-list">{visibleTasks.map(task=><li className={task.completed?'task-row is-complete':'task-row'} key={task.id}><button className={task.completed?'task-check checked':'task-check'} onClick={()=>toggleTask(task)} type="button" aria-label={task.completed?'Mark as in progress':'Mark as completed'}>{task.completed && <Icon name="check"/>}</button><div className="task-main">{editingId===task.id ? <input className="edit-task-input" value={editTitle} onChange={event=>setEditTitle(event.target.value)} aria-label="Edit task title" onKeyDown={event=>{if(event.key==='Enter')saveEdit(task.id);if(event.key==='Escape')setEditingId(null);}} autoFocus/> : <span className="task-title">{task.title}</span>}<span className="task-subtitle">{task.completed?'Completed':'In progress'}</span></div><span className={task.completed?'status-pill done':'status-pill active-status'}><i/>{task.completed?'Done':'In progress'}</span>{editingId===task.id ? <><button className="edit-action save-edit" onClick={()=>saveEdit(task.id)} type="button">Save</button><button className="edit-action cancel-edit" onClick={()=>setEditingId(null)} type="button">Cancel</button></> : <button className="edit-action" onClick={()=>startEdit(task)} type="button" aria-label={`Edit ${task.title}`}>Edit</button>}<button className="delete-button" onClick={()=>deleteTask(task.id)} type="button" aria-label={`Delete ${task.title}`}><Icon name="trash"/></button></li>)}</ul> : <div className="empty-state"><div className="empty-icon"><Icon name="check"/></div><strong>{search?'No matching tasks':filter==='completed'?'Nothing completed yet':'Your space is clear'}</strong><p>{search?'Try another search term.':'Add a task above and take the first step.'}</p></div>}
           <div className="list-footer"><span>Showing <strong>{visibleTasks.length}</strong> of <strong>{tasks.length}</strong> tasks</span><span className="sync-status"><i/> Live API connection</span></div>
         </section>
         <footer className="app-footer"><span>Made for focused days. <b>♥</b></span><span>Latest API instance: <strong>{hostname}</strong></span></footer>
